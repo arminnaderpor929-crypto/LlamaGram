@@ -1,0 +1,150 @@
+
+name: Build LlamaGram APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Generate project
+        run: |
+          mkdir -p app/src/main/java/com/llamagram/app
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "LlamaGram"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+
+          echo "android.useAndroidX=true" > gradle.properties
+
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.llamagram.app"
+              compileSdk = 35
+              defaultConfig {
+                  applicationId = "com.llamagram.app"
+                  minSdk = 24
+                  targetSdk = 28
+                  versionCode = 1
+                  versionName = "0.1.0"
+              }
+          }
+          EOF
+
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="LlamaGram"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/llamagram/app/MainActivity.kt <<'EOF'
+          package com.llamagram.app
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.graphics.Color
+          import android.view.Gravity
+          import android.widget.LinearLayout
+          import android.widget.TextView
+
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  window.statusBarColor = Color.rgb(17,19,28)
+                  window.navigationBarColor = Color.rgb(17,19,28)
+
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(24,32,24,20)
+                      setBackgroundColor(Color.rgb(17,19,28))
+                  }
+
+                  fun addText(text: String, size: Float, color: Int) {
+                      root.addView(TextView(this).apply {
+                          this.text = text
+                          textSize = size
+                          setTextColor(color)
+                          setPadding(8,18,8,18)
+                      })
+                  }
+
+                  addText("🦙 LlamaGram", 28f, Color.WHITE)
+                  addText("Your chats, your space.", 14f, Color.LTGRAY)
+                  addText("Messages", 23f, Color.WHITE)
+                  addText("🟣  JoJo Community", 19f, Color.WHITE)
+                  addText("       Welcome to LlamaGram!", 14f, Color.LTGRAY)
+                  addText("🤖  Llama Assistant", 19f, Color.WHITE)
+                  addText("       Your assistant is ready.", 14f, Color.LTGRAY)
+                  addText("🌙  Saved Messages", 19f, Color.WHITE)
+
+                  setContentView(root)
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LlamaGram-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          
